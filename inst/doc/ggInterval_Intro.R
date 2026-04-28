@@ -1,154 +1,433 @@
-## ----include = FALSE----------------------------------------------------------
+## ----setup, include = FALSE---------------------------------------------------
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#>",
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  fig.width = 7,
+  fig.height = 5,
+  out.width = "100%"
 )
 
-## ----setup, include = FALSE---------------------------------------------------
-knitr::opts_chunk$set(echo = TRUE)
-knitr::opts_chunk$set(warning = FALSE)
-knitr::opts_chunk$set(message = FALSE)
-knitr::opts_chunk$set(out.width = "100%")
-knitr::opts_chunk$set(fig.align = "center")
-library(knitr)
 library(ggInterval)
-library(RSDA)
+library(ggplot2)
 
-## ----data-facedata------------------------------------------------------------
+## ----built_in_data------------------------------------------------------------
 data(facedata)
+data(Environment)
+
 facedata
+Environment
 
-## ----data-summary-------------------------------------------------------------
-summary(facedata)
+Subjects <- substr(rownames(facedata), 1, 3)
+Subjects
 
-## ----classic2sym-species------------------------------------------------------
-myIris <- classic2sym(iris, groupby = "Species")
-myIris$intervalData
+## ----ggplot2_workflow---------------------------------------------------------
+ggInterval_scatterplot(
+  facedata,
+  aes(x = AD, y = BC, fill = Subjects),
+  showLabels = FALSE,
+  col = "black"
+) +
+  scale_fill_brewer(palette = "Set1") +
+  labs(fill = "Subjects")
 
-## ----classic2sym-kmeans-------------------------------------------------------
-myIris_km <- classic2sym(iris, groupby = "kmeans", k = 5)
-myIris_km$intervalData
+## ----aggregation_examples-----------------------------------------------------
+breastData <- read.csv("data.csv")
+breastData$X <- NULL
+breastData <- dplyr::select(breastData, -id)
 
-## ----rsda2sym, eval = FALSE---------------------------------------------------
-# mySym <- RSDA2sym(Cardiological)
-# mySym$intervalData
+breastData_kmeans <- classic2sym(breastData, groupby = "kmeans", k = 5)
+head(breastData_kmeans$intervalData[, 1:4])
 
-## ----stat-summary-------------------------------------------------------------
-summary(facedata)
+breastData_diag <- classic2sym(breastData, groupby = "diagnosis")
+head(breastData_diag$intervalData[, 1:4])
 
-## ----stat-cor-----------------------------------------------------------------
-cor(facedata)
+## ----descriptive_statistics---------------------------------------------------
+mean(facedata)
+sd(facedata)
 
-## ----stat-cov-----------------------------------------------------------------
-cov(facedata)
+cov(facedata$AD, facedata$BC, method = "BD")
+cor(facedata$AD, facedata$BC, method = "BD")
 
-## ----stat-scale---------------------------------------------------------------
-facedata_scaled <- scale(facedata)
-facedata_scaled
+summary(facedata$AD)
+summary(Environment[1:3, ])
 
-## ----indexplot, fig.width = 7, fig.height = 4---------------------------------
+## ----index_plots--------------------------------------------------------------
 ggInterval_indexplot(facedata, aes(x = AD))
 
-## ----indeximage-col, fig.width = 7, fig.height = 4----------------------------
-ggInterval_indexImage(facedata, aes(AD),
-                      column_condition = TRUE, full_strip = FALSE)
+ggInterval_indexplot(facedata, aes(x = AD, fill = Subjects)) +
+  scale_fill_brewer(palette = "Set1") +
+  geom_vline(xintercept = mean(facedata$AD), color = "darkgray") +
+  labs(fill = "Subjects")
 
-## ----indeximage-full, fig.width = 7, fig.height = 4---------------------------
-ggInterval_indexImage(facedata, aes(AD),
-                      column_condition = TRUE, full_strip = TRUE) +
+ggInterval_indexImage(facedata, aes(x = AD)) +
   coord_flip()
 
-## ----boxplot-single, fig.width = 7, fig.height = 4----------------------------
-ggInterval_boxplot(facedata, aes(AD))
+ggInterval_indexImage(facedata, aes(x = AD), full_strip = TRUE) +
+  coord_flip()
 
-## ----boxplot-all, fig.width = 7, fig.height = 5-------------------------------
-ggInterval_boxplot(facedata, plotAll = TRUE)
+## ----index_plot_ordering------------------------------------------------------
+face.ip <- ggInterval_indexplot(facedata, aes(fill = Subjects), plotAll = TRUE) +
+  scale_fill_brewer(palette = "Set1") +
+  labs(x = "", y = "", fill = "Subjects")
+face.ip
 
-## ----hist-equal, fig.width = 7, fig.height = 4--------------------------------
-ggInterval_hist(facedata, aes(x = AD), bins = 10,
-                method = "equal-bin")$plot
+b <- ggInterval_indexplot(facedata, aes(fill = Subjects),
+  plotAll = TRUE, row_order = "c") +
+  scale_fill_brewer(palette = "Set1") +
+  labs(x = "", y = "", fill = "Subjects")
+b
 
-## ----hist-unequal, fig.width = 7, fig.height = 4------------------------------
-ggInterval_hist(facedata, aes(x = AD),
-                method = "unequal-bin")$plot
+cc <- ggInterval_indexplot(facedata, aes(fill = Subjects),
+  plotAll = TRUE, row_order = "r") +
+  scale_fill_brewer(palette = "Set1") +
+  labs(x = "", y = "", fill = "Subjects")
+cc
 
-## ----mmplot, fig.width = 7, fig.height = 4------------------------------------
-ggInterval_MMplot(facedata, aes(AD))
+## ----boxplots_histograms------------------------------------------------------
+ggInterval_boxplot(facedata, plotAll = TRUE, width_type = "violin-like") +
+  theme(legend.position = "bottom", axis.text.x = element_blank())
 
-## ----mmplot-all, fig.width = 7, fig.height = 5--------------------------------
-ggInterval_MMplot(facedata, plotAll = TRUE)
+ggInterval_boxplot(facedata, plotAll = TRUE, width_type = "side-by-side") +
+  theme(legend.position = "bottom", axis.text.x = element_blank())
 
-## ----crplot, fig.width = 7, fig.height = 4------------------------------------
-ggInterval_CRplot(facedata, aes(AD))
+ggInterval_boxplot(facedata, aes(x = AD), width_type = "quantile-depth")
 
-## ----crplot-all, fig.width = 7, fig.height = 5--------------------------------
-ggInterval_CRplot(facedata, plotAll = TRUE)
+hist.obj.equal <- ggInterval_hist(facedata, plotAll = TRUE, bins = 10)
+print(hist.obj.equal)
+hist.obj.equal$`Table AD`
 
-## ----scatterplot, fig.width = 7, fig.height = 5-------------------------------
-ggInterval_scatterplot(facedata, aes(x = AD, y = BC))
+hist.obj.unequal <- ggInterval_hist(
+  facedata,
+  plotAll = TRUE,
+  method = "unequal-bin"
+)
+print(hist.obj.unequal)
 
-## ----hist2d, fig.width = 7, fig.height = 5------------------------------------
-ggInterval_2Dhist(facedata, aes(x = AD, y = BC), xBins = 10, yBins = 10)
+ggInterval_hist(facedata, aes(x = AD), method = "equal-bin", bins = 10)
 
-## ----hist2d-oils, fig.width = 7, fig.height = 5-------------------------------
-data(oils)
-ggInterval_2Dhist(oils, aes(x = GRA, y = FRE), xBins = 5, yBins = 5)
+ggInterval_hist(facedata, aes(x = AD), method = "unequal-bin")
 
-## ----scattermatrix, fig.width = 8, fig.height = 8-----------------------------
-ggInterval_scatterMatrix(facedata[, 1:3])
+## ----lineplot_stocklike-------------------------------------------------------
+if (!requireNamespace("TTR", quietly = TRUE)) {
+  stop("Package 'TTR' is required for this example.")
+}
 
-## ----histmatrix, fig.width = 8, fig.height = 8--------------------------------
-ggInterval_2DhistMatrix(oils, xBins = 5, yBins = 5)
+data("ttrc", package = "TTR")
+stock.data <- subset(
+  ttrc[, c("Date", "Close", "Low", "High")],
+  format(Date, "%Y-%m") %in% c("1985-01", "1985-02", "1985-03")
+)
+stock.data$Month <- factor(
+  month.abb[as.integer(format(stock.data$Date, "%m"))],
+  levels = month.abb[1:3]
+)
+stock.data$Day <- as.integer(format(stock.data$Date, "%d"))
 
-## ----indeximage-heatmap, fig.width = 8, fig.height = 5------------------------
-ggInterval_indexImage(facedata, plotAll = TRUE)
+stock.data.LH <- classic2sym(
+  stock.data,
+  groupby = "customize",
+  minData = stock.data$Low,
+  maxData = stock.data$High
+)
 
-## ----radar-polygon, fig.width = 7, fig.height = 6-----------------------------
-data(Environment)
-ggInterval_radarplot(Environment[, 5:17],
-                     plotPartial = 2,
-                     showLegend = FALSE,
-                     base_circle = TRUE,
-                     base_lty = 2,
-                     addText = FALSE) +
-  labs(title = "Environment: radar plot (default)")
+ggInterval_lineplot(stock.data.LH, aes(y = V1, x = Day), barWidth = 0.6) +
+  geom_point(aes(y = Close), shape = 21, fill = "#D95F02",
+             color = "black", size = 1.6, stroke = 0.2) +
+  coord_cartesian(xlim = c(1, 31), expand = FALSE) +
+  facet_wrap(~Month, ncol = 1, scales = "free_y") +
+  scale_x_continuous(breaks = c(1, 8, 15, 22, 29)) +
+  labs(title = "Interval-valued Line Plot",
+       x = "Day of month", y = "Price") +
+  ggthemes::theme_economist() +
+  theme(strip.text = element_text(face = "bold"))
 
-## ----radar-rect, fig.width = 7, fig.height = 6--------------------------------
-ggInterval_radarplot(Environment[, 5:17],
-                     plotPartial = 2,
-                     type = "rect",
-                     showLegend = FALSE,
-                     base_circle = TRUE,
-                     addText = FALSE) +
-  labs(title = "Environment: radar plot (rect)")
+## ----minmax_plot--------------------------------------------------------------
+mm.plot <- function(x) {
+  plot.var <<- names(facedata)[x]
+  ggInterval_MMplot(facedata, aes(facedata[[plot.var]], size = 2)) +
+    coord_fixed(ratio = 1) +
+    theme(legend.position = "none")
+}
 
-## ----scatter3d, fig.width = 7, fig.height = 6---------------------------------
-ggInterval_3Dscatterplot(facedata[1:5, ], aes(x = BC, y = EH, z = GH))
+mm.plot.list <- lapply(seq_along(facedata), mm.plot)
+gridExtra::marrangeGrob(mm.plot.list, nrow = 2, ncol = 3, top = "")
 
-## ----pca, fig.width = 7, fig.height = 5---------------------------------------
-pca_result <- ggInterval_PCA(facedata, plot = FALSE)
-pca_result$ggplotPCA
+## ----centerrange_plot---------------------------------------------------------
+cr_aspect_ratio <- 5
 
-## ----pca-poly, fig.width = 7, fig.height = 5----------------------------------
-pca_poly <- ggInterval_PCA(facedata, poly = TRUE, plot = FALSE)
-pca_poly$ggplotPCA
+ggInterval_CRplot(facedata, aes(size = 1.5), plotAll = TRUE) +
+  coord_fixed(ratio = cr_aspect_ratio)
 
-## ----pca-iris, fig.width = 7, fig.height = 5----------------------------------
-myIris <- classic2sym(iris, groupby = "Species")
-pca_iris <- ggInterval_PCA(myIris, plot = FALSE)
-pca_iris$ggplotPCA
+facedata.scale <- scale(facedata)$intervalData
+ggInterval_CRplot(facedata.scale, aes(size = 1.5), plotAll = TRUE) +
+  coord_fixed(ratio = cr_aspect_ratio)
 
-## ----ggplot2-theme, fig.width = 7, fig.height = 4-----------------------------
-ggInterval_indexplot(facedata, aes(x = AD)) +
-  theme_minimal() +
-  labs(title = "Index plot of AD", x = "Observation", y = "AD")
+## ----scatterplot_labels-------------------------------------------------------
+ggInterval_scatterplot(
+  facedata,
+  aes(x = BC, y = AD, fill = Subjects),
+  showLabels = TRUE,
+  labelSize = 2.6,
+  labelPosition = "topright",
+  labelNudgeX = -0.2,
+  labelNudgeY = 0.15,
+  checkOverlap = FALSE,
+  color = "black"
+) +
+  scale_fill_brewer(palette = "Set1") +
+  scale_x_continuous(expand = expansion(mult = c(0.08, 0.12))) +
+  scale_y_continuous(expand = expansion(mult = c(0.06, 0.10))) +
+  labs(fill = "Subjects")
 
-## ----ggplot2-scale, fig.width = 7, fig.height = 4-----------------------------
-p <- ggInterval_hist(facedata, aes(x = AD), bins = 10,
-                     method = "equal-bin")$plot
-p + scale_fill_manual(values = rainbow(10))
+## ----hist2d_equal-------------------------------------------------------------
+face.2dh.equal <- ggInterval_2Dhist(
+  facedata,
+  aes(x = BC, y = AD, col = "white"),
+  method = "equal-bin",
+  xBins = 10,
+  yBins = 10,
+  display = "p",
+  palette = "Blues",
+  direction = 1,
+  cell_labels = TRUE
+)$plot
 
-## ----ggplot2-ref, fig.width = 7, fig.height = 4-------------------------------
-ggInterval_CRplot(facedata, aes(AD)) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "red")
+face.2dh.equal +
+  coord_fixed(ratio = 1)
+
+## ----hist2d_unequal-----------------------------------------------------------
+face.2dh.unequal <- ggInterval_2Dhist(
+  facedata,
+  aes(x = BC, y = AD, col = "white"),
+  method = "unequal-bin",
+  display = "p",
+  palette = "Blues",
+  direction = 1,
+  tau = 0.5
+)$plot
+
+face.2dh.unequal +
+  coord_fixed(ratio = 1)
+
+## ----scatter_matrix-----------------------------------------------------------
+ggInterval_scatterMatrix(facedata)
+
+ggInterval_scatterMatrix(facedata, aes(fill = "steelblue", alpha = 0.3))
+
+## ----hist2d_matrix_equal------------------------------------------------------
+ggInterval_2DhistMatrix(
+  facedata,
+  aes(col = "white"),
+  method = "equal-bin",
+  xBins = 10,
+  yBins = 10,
+  display = "p",
+  removeZero = TRUE,
+  palette = "Blues",
+  direction = 1,
+  cell_labels = FALSE
+)
+
+## ----hist2d_matrix_unequal----------------------------------------------------
+ggInterval_2DhistMatrix(
+  facedata,
+  aes(col = "white"),
+  method = "unequal-bin",
+  display = "p",
+  palette = "Blues",
+  direction = 1,
+  tau = 0.5,
+  removeZero = TRUE,
+  cell_labels = FALSE
+)
+
+## ----image_plots--------------------------------------------------------------
+ggInterval_indexImage(
+  facedata,
+  plotAll = TRUE,
+  full_strip = TRUE,
+  column_condition = FALSE
+) +
+  scale_colour_distiller(palette = "Blues", direction = 1) +
+  labs(x = "Subjects") +
+  theme(axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank())
+
+ggInterval_indexImage(
+  facedata,
+  plotAll = TRUE,
+  full_strip = TRUE
+) +
+  scale_colour_distiller(palette = "Spectral") +
+  labs(x = "Subjects")
+
+ggInterval_indexImage(
+  facedata,
+  plotAll = TRUE,
+  full_strip = FALSE,
+  column_condition = FALSE
+) +
+  scale_colour_distiller(palette = "Blues", direction = 1) +
+  labs(x = "Subjects") +
+  theme(axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank())
+
+ggInterval_indexImage(
+  facedata,
+  plotAll = TRUE,
+  full_strip = FALSE
+) +
+  scale_colour_distiller(palette = "Spectral") +
+  labs(x = "Subjects")
+
+## ----radar_plots--------------------------------------------------------------
+library(ggthemes)
+
+ggInterval_radarplot(
+  Environment,
+  plotPartial = c(4, 6),
+  showLegend = FALSE,
+  base_circle = FALSE,
+  base_lty = 1,
+  addText = FALSE,
+  addText_modal = FALSE
+) +
+  scale_fill_manual(values = c("darkred", "darkblue")) +
+  scale_color_manual(values = c("darkred", "darkblue")) +
+  labs(title = "") +
+  theme_hc()
+
+ggInterval_radarplot(
+  Environment,
+  plotPartial = c(4, 6),
+  showLegend = FALSE,
+  base_circle = FALSE,
+  base_lty = 1,
+  addText = FALSE,
+  addText_modal = FALSE,
+  type = "rect"
+) +
+  scale_fill_manual(values = c("darkred", "darkblue")) +
+  scale_color_manual(values = c("darkred", "darkblue")) +
+  labs(title = "") +
+  theme_hc()
+
+ggInterval_radarplot(
+  facedata,
+  base_circle = FALSE,
+  base_lty = 1,
+  type = "quantile",
+  quantileNum = 5,
+  showLegend = TRUE,
+  Drift = 0
+) +
+  scale_fill_brewer(palette = "Greys") +
+  labs(title = "", fill = "Quantiles") +
+  theme_hc()
+
+ggInterval_radarplot(
+  Environment,
+  base_circle = FALSE,
+  base_lty = 1,
+  type = "quantile",
+  quantileNum = 5,
+  showLegend = TRUE,
+  Drift = 0
+) +
+  scale_fill_brewer(palette = "Greys") +
+  labs(title = "", fill = "Quantiles") +
+  theme_hc()
+
+## ----customization_examples---------------------------------------------------
+set.seed(1234567890)
+facedata.tmp <- facedata
+facedata.tmp$cluster <- RSDA::sym.kmeans(facedata.tmp, k = 3)$cluster
+
+ggInterval_indexplot(facedata.tmp, aes(y = AD, fill = Subjects)) +
+  geom_text(
+    aes(x = seq_len(nrow(facedata.tmp)), y = .data$AD$min,
+        label = rownames(facedata.tmp)),
+    vjust = 1.5,
+    size = 2
+  ) +
+  scale_fill_brewer(palette = "Set1") +
+  labs(title = "Customized Index Plot Using K-Means Clusters",
+       fill = "Subjects") +
+  facet_grid(cols = vars(cluster), scales = "free_x", space = "free_x") +
+  theme_economist_white() +
+  theme(axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank())
+
+## ----histdawass_example, eval = requireNamespace("HistDAWass", quietly = TRUE)----
+BLOOD <- HistDAWass::BLOOD
+blood.min <- HistDAWass::get.MatH.stats(BLOOD, stat = "min")
+blood.max <- HistDAWass::get.MatH.stats(BLOOD, stat = "max")
+blood <- data.frame(blood.min, blood.max)
+
+myBLOOD <- classic2sym(
+  blood,
+  groupby = "customize",
+  minData = blood[, 2:4],
+  maxData = blood[, 6:8]
+)
+
+colnames(myBLOOD$intervalData) <- HistDAWass::get.MatH.main.info(BLOOD)$varnames
+ggInterval_PCA(myBLOOD$intervalData, plot = FALSE)$ggplotPCA
+
+## ----maint_data_example, eval = requireNamespace("MAINT.Data", quietly = TRUE)----
+AbaloneIdt <- MAINT.Data::AbaloneIdt
+
+AbaloneRange <- exp(AbaloneIdt@LogR)
+AbaloneMid <- AbaloneIdt@MidP
+AbaloneBounds <- data.frame(
+  AbaloneMid - AbaloneRange / 2,
+  AbaloneMid + AbaloneRange / 2
+)
+
+myAbalone <- classic2sym(
+  AbaloneBounds,
+  groupby = "customize",
+  minData = AbaloneBounds[, 1:7],
+  maxData = AbaloneBounds[, 8:14]
+)
+
+colnames(myAbalone$intervalData) <- AbaloneIdt@VarNames
+ggInterval_PCA(myAbalone$intervalData, plot = FALSE)$ggplotPCA
+
+## ----pca_example--------------------------------------------------------------
+pca.results <- RSDA::sym.pca(facedata, method = "tops")
+rownames(pca.results$Sym.Components) <- rownames(facedata)
+
+ggInterval_scatterplot(
+  pca.results$Sym.Components,
+  aes(Dim.1, Dim.2, fill = as.factor(Subjects)),
+  labelSize = 2.6,
+  labelPosition = "topright",
+  labelNudgeX = -0.2,
+  labelNudgeY = 0.15,
+  checkOverlap = TRUE,
+  col = "black"
+) +
+  scale_fill_brewer(palette = "Set1") +
+  scale_x_continuous(expand = expansion(mult = c(0.08, 0.12))) +
+  scale_y_continuous(expand = expansion(mult = c(0.06, 0.10))) +
+  coord_fixed(ratio = 1) +
+  labs(x = "PCA-1", y = "PCA-2", fill = "Subjects")
+
+ggInterval_PCA(facedata, poly = TRUE, concepts_group = as.factor(Subjects)) +
+  coord_fixed(ratio = 1) +
+  labs(x = "PCA-1", y = "PCA-2")
+
+## ----corrplot_example---------------------------------------------------------
+ggInterval_corrplot(facedata, method = "BG", triangle = "lower")
+
+## ----session_info-------------------------------------------------------------
+sessionInfo()
 
