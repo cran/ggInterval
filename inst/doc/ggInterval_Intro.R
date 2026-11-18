@@ -35,7 +35,8 @@ ggInterval_scatterplot(
   labs(fill = "Subjects")
 
 ## ----aggregation_examples-----------------------------------------------------
-breastData <- read.csv("data.csv")
+breastData <- read.csv(system.file("extdata", "data.csv",
+                                  package = "ggInterval", mustWork = TRUE))
 breastData$X <- NULL
 breastData <- dplyr::select(breastData, -id)
 
@@ -111,29 +112,11 @@ ggInterval_hist(facedata, aes(x = AD), method = "equal-bin", bins = 10)
 
 ggInterval_hist(facedata, aes(x = AD), method = "unequal-bin")
 
+## ----stock_data_preview-------------------------------------------------------
+data("stock.data.LH", package = "ggInterval")
+head(stock.data.LH)
+
 ## ----lineplot_stocklike-------------------------------------------------------
-if (!requireNamespace("TTR", quietly = TRUE)) {
-  stop("Package 'TTR' is required for this example.")
-}
-
-data("ttrc", package = "TTR")
-stock.data <- subset(
-  ttrc[, c("Date", "Close", "Low", "High")],
-  format(Date, "%Y-%m") %in% c("1985-01", "1985-02", "1985-03")
-)
-stock.data$Month <- factor(
-  month.abb[as.integer(format(stock.data$Date, "%m"))],
-  levels = month.abb[1:3]
-)
-stock.data$Day <- as.integer(format(stock.data$Date, "%d"))
-
-stock.data.LH <- classic2sym(
-  stock.data,
-  groupby = "customize",
-  minData = stock.data$Low,
-  maxData = stock.data$High
-)
-
 ggInterval_lineplot(stock.data.LH, aes(y = V1, x = Day), barWidth = 0.6) +
   geom_point(aes(y = Close), shape = 21, fill = "#D95F02",
              color = "black", size = 1.6, stroke = 0.2) +
@@ -144,6 +127,26 @@ ggInterval_lineplot(stock.data.LH, aes(y = V1, x = Day), barWidth = 0.6) +
        x = "Day of month", y = "Price") +
   ggthemes::theme_economist() +
   theme(strip.text = element_text(face = "bold"))
+
+## ----stock_data_reconstruction, eval = requireNamespace("TTR", quietly = TRUE)----
+data("ttrc", package = "TTR")
+stock.data <- subset(
+  ttrc[, c("Date", "Close", "Low", "High")],
+  format(Date, "%Y-%m") %in% c("1985-01", "1985-02", "1985-03")
+)
+stock.data$Month <- factor(
+  month.abb[as.integer(format(stock.data$Date, "%m"))],
+  levels = month.abb[1:3]
+)
+stock.data$Day <- as.integer(format(stock.data$Date, "%d"))
+stock.intervals <- classic2sym(
+  stock.data,
+  groupby = "customize",
+  minData = stock.data$Low,
+  maxData = stock.data$High
+)$intervalData
+stock.data.rebuilt <- dplyr::bind_cols(stock.intervals, stock.data)
+head(stock.data.rebuilt)
 
 ## ----minmax_plot--------------------------------------------------------------
 mm.plot <- function(x) {
@@ -403,6 +406,9 @@ ggInterval_PCA(myAbalone$intervalData, plot = FALSE)$ggplotPCA
 
 ## ----pca_example--------------------------------------------------------------
 pca.results <- RSDA::sym.pca(facedata, method = "tops")
+pca.results$Sym.Components <- structure(
+  as.data.frame(pca.results$Sym.Components),
+  class = c("symbolic_tbl", "data.frame"))
 rownames(pca.results$Sym.Components) <- rownames(facedata)
 
 ggInterval_scatterplot(
@@ -421,12 +427,84 @@ ggInterval_scatterplot(
   coord_fixed(ratio = 1) +
   labs(x = "PCA-1", y = "PCA-2", fill = "Subjects")
 
-ggInterval_PCA(facedata, poly = TRUE, concepts_group = as.factor(Subjects)) +
+face.pca <- ggInterval_PCA(
+  facedata, poly = TRUE, concepts_group = as.factor(Subjects), plot = FALSE
+)
+face.pca$ggplotPCA +
   coord_fixed(ratio = 1) +
   labs(x = "PCA-1", y = "PCA-2")
 
 ## ----corrplot_example---------------------------------------------------------
 ggInterval_corrplot(facedata, method = "BG", triangle = "lower")
+
+## ----simulation_data----------------------------------------------------------
+set.seed(20260709)
+
+sim_interval <- function(n_per = 15, rho = 0.7,
+                         mu = list(c(0, 0), c(6, 5), c(-5, 6)),
+                         hw_lo = c(0.2, 0.2, 0.2),
+                         hw_hi = c(0.9, 1.4, 1.9),
+                         outlier_frac = 0.06) {
+  G <- length(mu)
+  Sigma <- matrix(c(1, rho, rho, 1), 2, 2)
+  rows <- list()
+  for (g in seq_len(G)) {
+    C <- MASS::mvrnorm(n_per, mu = mu[[g]], Sigma = Sigma)
+    h1 <- runif(n_per, hw_lo[g], hw_hi[g])
+    h2 <- runif(n_per, hw_lo[g], hw_hi[g])
+    df <- data.frame(
+      group = factor(g),
+      X1min = C[, 1] - h1, X1max = C[, 1] + h1,
+      X2min = C[, 2] - h2, X2max = C[, 2] + h2)
+    rows[[g]] <- df
+  }
+  dat <- do.call(rbind, rows)
+  # Move both endpoints outward by 4; preserve the centers.
+  n_out <- max(1, round(outlier_frac * nrow(dat)))
+  idx <- sample(seq_len(nrow(dat)), n_out)
+  dat$X1min[idx] <- dat$X1min[idx] - 4; dat$X1max[idx] <- dat$X1max[idx] + 4
+  dat$X2min[idx] <- dat$X2min[idx] - 4; dat$X2max[idx] <- dat$X2max[idx] + 4
+  dat$outlier <- FALSE; dat$outlier[idx] <- TRUE
+  dat
+}
+
+sim <- sim_interval()
+sim.sym <- classic2sym(sim, groupby = "customize",
+                       minData = sim[, c("X1min", "X2min")],
+                       maxData = sim[, c("X1max", "X2max")])$intervalData
+colnames(sim.sym) <- c("X1", "X2")
+
+which(sim$outlier)
+centers <- data.frame(group = sim$group,
+                     X1 = (sim$X1min + sim$X1max) / 2,
+                     X2 = (sim$X2min + sim$X2max) / 2)
+round(c(pooled = stats::cor(centers$X1, centers$X2),
+        sapply(split(centers, centers$group),
+               function(d) stats::cor(d$X1, d$X2))), 3)
+
+## ----diagnostic_ecdf----------------------------------------------------------
+p.ecdf <- ggInterval_ecdf(sim.sym, variables = "X1")
+p.ecdf
+head(attr(p.ecdf, "interval_diagnostics")$knots)
+
+## ----diagnostic_association---------------------------------------------------
+p.association <- ggInterval_CRcor(sim.sym, group = sim$group)
+p.association
+association <- attr(p.association, "interval_diagnostics")
+round(association$pooled, 3)
+round(association$group_demeaned, 3)
+
+## ----diagnostic_deviation-----------------------------------------------------
+p.deviation <- ggInterval_deviation(
+  sim.sym, group = sim$group, highlight = sim$outlier
+)
+p.deviation
+head(attr(p.deviation, "interval_diagnostics")$contributions)
+
+## ----diagnostic_overlap-------------------------------------------------------
+p.overlap <- ggInterval_overlap(sim.sym, group = sim$group)
+p.overlap
+attr(p.overlap, "interval_diagnostics")$overlap[1:5, 1:5]
 
 ## ----session_info-------------------------------------------------------------
 sessionInfo()
